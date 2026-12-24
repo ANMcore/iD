@@ -162,10 +162,18 @@ export function uiPanelHistory(context) {
                 .append('span')
                 .text(displayTimestamp(note.comments[0].date));
 
-            list
+            const createdBy = list
                 .append('li')
-                .call(t.append('info_panels.history.note_created_user', { suffix: ':' }))
-                .call(displayUser, note.comments[0].user);
+                .call(t.append('info_panels.history.note_created_user', { suffix: ':' }));
+
+            if (note.comments[0].user) {
+                createdBy.call(displayUser, note.comments[0].user);
+            } else {
+                // notes can be created without being logged in
+                createdBy
+                    .append('span')
+                    .call(t.append('note.anonymous'));
+            }
         }
 
         if (osm) {
