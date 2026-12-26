@@ -192,6 +192,32 @@ describe('iD.actionMergeRemoteChanges', function () {
                 expect(result.entity('a').loc).toEqual([2, 2]);
                 expect(action.conflicts()).toHaveLength(0);
             });
+
+            it('merges nodes if location changed only remotely', () => {
+                const local = base.entity('a').update({ tags: { foo: 'foo_local' } });
+                const remote = base.entity('a').update({ loc: [3, 3], version: '2' });
+                const localGraph = makeGraph([local]);
+                const action = iD.actionMergeRemoteChanges('a', localGraph, makeGraph([remote]), discardTags);
+                const result = action(localGraph);
+
+                expect(action.conflicts()).toHaveLength(0);
+                expect(result.entity('a').version).toEqual('2');
+                expect(result.entity('a').tags).toEqual({ foo: 'foo_local' });
+                expect(result.entity('a').loc).toEqual([3, 3]);
+            });
+
+            it('merges nodes if location changed only locally', () => {
+                const local = base.entity('a').update({ loc: [2, 2] });
+                const remote = base.entity('a').update({ tags: { foo: 'foo_remote' }, version: '2' });
+                const localGraph = makeGraph([local]);
+                const action = iD.actionMergeRemoteChanges('a', localGraph, makeGraph([remote]), discardTags);
+                const result = action(localGraph);
+
+                expect(action.conflicts()).toHaveLength(0);
+                expect(result.entity('a').version).toEqual('2');
+                expect(result.entity('a').tags).toEqual({ foo: 'foo_remote' });
+                expect(result.entity('a').loc).toEqual([2, 2]);
+            });
         });
 
 
@@ -305,6 +331,19 @@ describe('iD.actionMergeRemoteChanges', function () {
                 expect(action.conflicts()).toHaveLength(0);
             });
 
+            it('merges ways if childNode location changed only remotely', () => {
+                const local = base.entity('w1').update({ tags: { foo: 'foo_local', area: 'yes' } });
+                const remote = base.entity('p1').update({ loc: [13, 13], version: '2' });
+                const localGraph = makeGraph([local]);
+                const action = iD.actionMergeRemoteChanges('w1', localGraph, makeGraph([remote]), discardTags);
+                const result = action(localGraph);
+
+                expect(action.conflicts()).toHaveLength(0);
+                expect(result.entity('w1').tags).toEqual({ foo: 'foo_local', area: 'yes' });
+                expect(result.entity('p1').version).toEqual('2');
+                expect(result.entity('p1').loc).toEqual([13, 13]);
+            });
+
             it('doesn\'t merge ways if childNode location is different', function () {
                 var localLoc = [12, 12],     // moved node
                     remoteLoc = [13, 13],    // moved node
@@ -362,8 +401,9 @@ describe('iD.actionMergeRemoteChanges', function () {
             it('returns conflict details', function () {
                 var localTags = {foo: 'foo_local'},                // changed foo
                     remoteTags = {foo: 'foo', bar: 'bar_remote'},  // same foo, added bar
+                    localLoc = [3, 3],                             // moved node
                     remoteLoc = [2, 2],                            // moved node
-                    local = base.entity('a').update({tags: localTags}),
+                    local = base.entity('a').update({tags: localTags, loc: localLoc}),
                     remote = base.entity('a').update({tags: remoteTags, loc: remoteLoc, version: '2'}),
                     localGraph = makeGraph([local]),
                     remoteGraph = makeGraph([remote]),

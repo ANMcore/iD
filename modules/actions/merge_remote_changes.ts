@@ -32,7 +32,7 @@ export function actionMergeRemoteChanges(id: EntityId, localGraph: coreGraph, re
     }
 
 
-    function mergeLocation(remote: osmNode, target: osmNode): osmNode {
+    function mergeLocation(base: osmNode | undefined, remote: osmNode, target: osmNode): osmNode {
         function pointEqual(a: Vec2, b: Vec2) {
             var epsilon = 1e-6;
             return (Math.abs(a[0] - b[0]) < epsilon) && (Math.abs(a[1] - b[1]) < epsilon);
@@ -43,6 +43,12 @@ export function actionMergeRemoteChanges(id: EntityId, localGraph: coreGraph, re
         }
         if (_option === 'force_remote') {
             return target.update({loc: remote.loc});
+        }
+        if (base && deepEqual(base.loc, target.loc)) {  // only moved remotely
+            return target.update({loc: remote.loc});
+        }
+        if (base && deepEqual(base.loc, remote.loc)) {  // only moved locally
+            return target;
         }
 
         _conflicts.push(t.append('merge_remote_changes.conflict.location', { user: user(remote.user) } ));
@@ -130,7 +136,8 @@ export function actionMergeRemoteChanges(id: EntityId, localGraph: coreGraph, re
             } else if (_option === 'safe' && local && remote && local.version !== remote.version) {
                 target = createEntity(local, { version: remote.version }) as osmNode;
                 if (remote.visible) {
-                    target = mergeLocation(remote, target);
+                    const base = graph.base().entities[id] as osmNode | undefined;
+                    target = mergeLocation(base, remote, target);
                 } else {
                     _conflicts.push(t.append('merge_remote_changes.conflict.deleted', { user: user(remote.user) }));
                 }
@@ -243,8 +250,8 @@ export function actionMergeRemoteChanges(id: EntityId, localGraph: coreGraph, re
         }
 
         // merge
-        if (target.type === 'node' && remote.type === 'node') {
-            target = mergeLocation(remote, target);
+        if (target.type === 'node' && remote.type === 'node' && base.type === 'node') {
+            target = mergeLocation(base, remote, target);
 
         } else if (target.type === 'way' && remote.type === 'way' && base.type === 'way' && local.type === 'way') {
             // pull in any child nodes that may not be present locally..
